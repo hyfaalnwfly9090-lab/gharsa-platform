@@ -31,6 +31,12 @@ export function LoginForm() {
     else setError(result.error)
   }
 
+  function fillDemo(c: (typeof DEMO_CREDENTIALS)[number]) {
+    setEmail(c.employeeId)
+    setPassword(c.password)
+    setError('')
+  }
+
   return (
     <main className="flex min-h-dvh items-center justify-center bg-primary px-4 py-10">
       <div className="flex w-full max-w-md flex-col gap-4">
@@ -108,11 +114,7 @@ export function LoginForm() {
                   type="button"
                   size="sm"
                   variant="secondary"
-                  onClick={() => {
-                    setEmail(c.email)
-                    setPassword(c.password)
-                    setError('')
-                  }}
+                  onClick={() => fillDemo(c)}
                 >
                   تعبئة
                 </Button>

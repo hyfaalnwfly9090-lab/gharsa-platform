@@ -4,7 +4,8 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCurrentStaff } from '@/lib/auth'
-import { beneficiaryLabel, requestedTotal, requestsStore } from '@/lib/requests'
+import { beneficiaryLabel, requestedTotal } from '@/lib/requests'
+import { useRequests } from '@/lib/use-requests'
 import { DAILY_CAPACITY, formatArabicDate, getMuscatParts, isWorkday } from '@/lib/scheduling'
 import { cn } from '@/lib/utils'
 import { PageTitle } from './admin-only'
@@ -28,7 +29,7 @@ function monthLabel(ym: string) {
 
 export function DeliveryCalendar() {
   const { staff } = useCurrentStaff()
-  const requests = requestsStore.useValue()
+  const { requests, loading, error: dbError, reload } = useRequests()
   const today = getMuscatParts(new Date()).dateKey
   const [month, setMonth] = useState(today.slice(0, 7))
   const [selected, setSelected] = useState(today)
@@ -158,7 +159,13 @@ export function DeliveryCalendar() {
           </div>
           {dayRequests.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">
-              {isWorkday(selected) ? 'لا يوجد مستفيدون مجدولون في هذا اليوم.' : 'يوم عطلة، لا يوجد تسليم.'}
+              {dbError
+                ? dbError
+                : loading
+                  ? 'جارٍ التحميل…'
+                  : isWorkday(selected)
+                    ? 'لا يوجد مستفيدون مجدولون في هذا اليوم.'
+                    : 'يوم عطلة، لا يوجد تسليم.'}
             </p>
           ) : (
             <ol className="flex flex-col divide-y lg:max-h-[30rem] lg:overflow-y-auto">
@@ -188,7 +195,13 @@ export function DeliveryCalendar() {
       </div>
 
       {openRequest && staff && (
-        <DispenseDialog key={openRequest.id} request={openRequest} staff={staff} onClose={() => setOpenId(null)} />
+        <DispenseDialog
+          key={openRequest.id}
+          request={openRequest}
+          staff={staff}
+          onClose={() => setOpenId(null)}
+          onSaved={reload}
+        />
       )}
     </>
   )

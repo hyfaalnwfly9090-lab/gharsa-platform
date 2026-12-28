@@ -5,25 +5,32 @@ import { Loader2, Pencil, Trash2, UserPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field, inputClass } from '@/components/form-field'
-import { ROLE_LABELS, hashPassword, newSalt, staffStore, useCurrentStaff, type Role, type StaffAccount } from '@/lib/auth'
+import { db } from '@/lib/db'
+import { ROLE_LABELS, hashPassword, newSalt, useCurrentStaff, type Role, type StaffAccount } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 import { PageTitle } from './admin-only'
 
 export function StaffManager() {
-  const accounts = staffStore.useValue()
-  const { staff: me } = useCurrentStaff()
+  const { staff: me, accounts, reload, dbError } = useCurrentStaff()
   const [editing, setEditing] = useState<StaffAccount | 'new' | null>(null)
+  const [pending, setPending] = useState(false)
 
   const activeAdmins = accounts.filter((a) => a.role === 'admin' && a.active).length
   const isLastAdmin = (a: StaffAccount) => a.role === 'admin' && a.active && activeAdmins <= 1
 
-  function toggleActive(account: StaffAccount) {
-    staffStore.set((prev) => prev.map((a) => (a.id === account.id ? { ...a, active: !a.active } : a)))
+  async function toggleActive(account: StaffAccount) {
+    setPending(true)
+    await db.from('staff_accounts').update({ active: !account.active }).eq('id', account.id)
+    await reload()
+    setPending(false)
   }
 
-  function remove(account: StaffAccount) {
+  async function remove(account: StaffAccount) {
     if (!window.confirm(`حذف حساب ${account.fullName}؟ تبقى عمليات الصرف السابقة محفوظة في السجل.`)) return
-    staffStore.set((prev) => prev.filter((a) => a.id !== account.id))
+    setPending(true)
+    await db.from('staff_accounts').delete().eq('id', account.id)
+    await reload()
+    setPending(false)
   }
 
   return (
@@ -32,12 +39,18 @@ export function StaffManager() {
         title="إدارة الموظفين"
         description="أضف موظفي المشتل وحدّد صلاحياتهم. يُسجَّل اسم الموظف ورقمه الوظيفي تلقائياً مع كل عملية صرف."
         action={
-          <Button onClick={() => setEditing('new')} className="h-11">
+          <Button onClick={() => setEditing('new')} className="h-11" disabled={pending}>
             <UserPlus className="size-4" aria-hidden="true" />
             إضافة حساب
           </Button>
         }
       />
+
+      {dbError && (
+        <p role="alert" className="mb-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          {dbError}
+        </p>
+      )}
 
       <div className="overflow-x-auto rounded-2xl border bg-card">
         <table className="w-full min-w-[820px] text-sm">
@@ -52,6 +65,13 @@ export function StaffManager() {
             </tr>
           </thead>
           <tbody>
+            {accounts.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-3 py-10 text-center text-muted-foreground">
+                  {dbError ? dbError : 'لا توجد حسابات.'}
+                </td>
+              </tr>
+            )}
             {accounts.map((a) => {
               const self = a.id === me?.id
               const locked = self || isLastAdmin(a)
@@ -85,13 +105,13 @@ export function StaffManager() {
                         تعديل
                         <span className="sr-only">{` ${a.fullName}`}</span>
                       </Button>
-                      <Button size="sm" variant="outline" disabled={locked} onClick={() => toggleActive(a)}>
+                      <Button size="sm" variant="outline" disabled={locked || pending} onClick={() => toggleActive(a)}>
                         {a.active ? 'إيقاف' : 'تفعيل'}
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        disabled={locked}
+                        disabled={locked || pending}
                         onClick={() => remove(a)}
                         className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                         aria-label={`حذف ${a.fullName}`}
@@ -114,6 +134,7 @@ export function StaffManager() {
           accounts={accounts}
           lockRole={editing !== 'new' && (editing.id === me?.id || isLastAdmin(editing))}
           onClose={() => setEditing(null)}
+          onSaved={reload}
         />
       )}
     </>
@@ -125,11 +146,13 @@ function AccountDialog({
   accounts,
   lockRole,
   onClose,
+  onSaved,
 }: {
   account: StaffAccount | null
   accounts: StaffAccount[]
   lockRole: boolean
   onClose: () => void
+  onSaved: () => Promise<void>
 }) {
   const [fullName, setFullName] = useState(account?.fullName ?? '')
   const [employeeId, setEmployeeId] = useState(account?.employeeId ?? '')
@@ -157,35 +180,31 @@ function AccountDialog({
     if (Object.keys(next).length) return
 
     setPending(true)
-    const credentials = password ? await (async () => {
-      const salt = newSalt()
-      return { salt, passwordHash: await hashPassword(salt, password) }
-    })() : null
-    setPending(false)
+    const credentials = password
+      ? await (async () => {
+          const salt = newSalt()
+          return { salt, password_hash: await hashPassword(salt, password) }
+        })()
+      : null
 
-    if (account) {
-      staffStore.set((prev) =>
-        prev.map((a) =>
-          a.id === account.id
-            ? { ...a, fullName: fullName.trim(), employeeId: cleanId, email: cleanEmail, role: lockRole ? a.role : role, ...(credentials ?? {}) }
-            : a,
-        ),
-      )
-    } else if (credentials) {
-      staffStore.set((prev) => [
-        ...prev,
-        {
-          id: crypto.randomUUID(),
-          fullName: fullName.trim(),
-          employeeId: cleanId,
-          email: cleanEmail,
-          role,
-          active: true,
-          createdAt: new Date().toISOString(),
-          ...credentials,
-        },
-      ])
+    const payload = {
+      full_name: fullName.trim(),
+      employee_id: cleanId,
+      email: cleanEmail,
+      ...(lockRole ? {} : { role }),
+      ...(credentials ?? {}),
     }
+
+    const { error } = account
+      ? await db.from('staff_accounts').update(payload).eq('id', account.id)
+      : await db.from('staff_accounts').insert({ ...payload, active: true })
+
+    setPending(false)
+    if (error) {
+      setErrors({ password: 'تعذّر حفظ الحساب في قاعدة البيانات. تحقق من البيانات والمحاولة مرة أخرى.' })
+      return
+    }
+    await onSaved()
     onClose()
   }
 

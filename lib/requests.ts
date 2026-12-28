@@ -1,4 +1,4 @@
-import { createLocalStore } from './local-store'
+import { db, SAVE_ERROR_MESSAGE } from './db'
 import { getMuscatParts, RECEPTION_CLOSE_MIN, type ScheduleResult } from './scheduling'
 
 export type BeneficiaryType = 'individual' | 'school' | 'government' | 'private' | 'afforestation'
@@ -62,6 +62,8 @@ export type RequestItem = {
   dispensedQuantity?: number
 }
 
+export type RequestStatus = 'pending' | 'delivered' | 'no_show'
+
 export type StoredRequest = {
   id: string
   createdAt: string
@@ -69,8 +71,6 @@ export type StoredRequest = {
   name: string
   phone: string
   wilayat: string
-  /** Legacy: only present on requests submitted before the field was removed. */
-  letterNumber?: string
   items: RequestItem[]
   schedule: ScheduleResult
   source?: 'online' | 'manual'
@@ -79,7 +79,80 @@ export type StoredRequest = {
   delivery?: StaffRef & { deliveredAt: string }
 }
 
-export type RequestStatus = 'pending' | 'delivered' | 'no_show'
+type DbRequestRow = {
+  id: string
+  created_at: string
+  beneficiary_type: string
+  name: string
+  phone: string
+  wilayat: string
+  items: RequestItem[] | null
+  schedule: ScheduleResult
+  source: string | null
+  created_by: StaffRef | null
+  status: string | null
+  delivery: (StaffRef & { deliveredAt: string }) | null
+}
+
+function rowToRequest(row: DbRequestRow): StoredRequest {
+  return {
+    id: row.id,
+    createdAt: row.created_at,
+    beneficiaryType: row.beneficiary_type as BeneficiaryType,
+    name: row.name,
+    phone: row.phone,
+    wilayat: row.wilayat,
+    items: row.items ?? [],
+    schedule: row.schedule,
+    source: (row.source as StoredRequest['source']) ?? 'online',
+    createdBy: row.created_by ?? undefined,
+    status: (row.status as RequestStatus) ?? 'pending',
+    delivery: row.delivery ?? undefined,
+  }
+}
+
+export async function fetchRequests(): Promise<StoredRequest[]> {
+  const { data, error } = await db.from('seedling_requests').select('*').order('created_at', { ascending: true })
+  if (error) throw new Error(DB_ERROR_TEXT)
+  return (data as DbRequestRow[]).map(rowToRequest)
+}
+
+export async function insertRequest(record: StoredRequest) {
+  const { error } = await db.from('seedling_requests').insert({
+    id: record.id,
+    created_at: record.createdAt,
+    beneficiary_type: record.beneficiaryType,
+    name: record.name,
+    phone: record.phone,
+    wilayat: record.wilayat,
+    items: record.items,
+    schedule: record.schedule,
+    source: record.source ?? 'online',
+    created_by: record.createdBy ?? null,
+    status: record.status ?? 'pending',
+    delivery: record.delivery ?? null,
+  })
+  if (error) throw new Error(SAVE_ERROR_MESSAGE)
+}
+
+export async function updateRequestStatus(id: string, status: RequestStatus) {
+  const { error } = await db.from('seedling_requests').update({ status }).eq('id', id)
+  if (error) throw new Error(DB_ERROR_TEXT)
+}
+
+export async function markDelivered(
+  request: StoredRequest,
+  dispensed: Record<number, number>,
+  staff: StaffRef,
+) {
+  const items = request.items.map((item, i) => ({ ...item, dispensedQuantity: dispensed[i] ?? item.quantity }))
+  const delivery = { ...staff, deliveredAt: new Date().toISOString() }
+  const { error } = await db
+    .from('seedling_requests')
+    .update({ status: 'delivered', items, delivery })
+    .eq('id', request.id)
+  if (error) throw new Error(DB_ERROR_TEXT)
+}
 
 /** A scheduled request is missed once its pickup day has passed 12:00 (Asia/Muscat). */
 export function isOverdue(request: StoredRequest, now: Date = new Date()) {
@@ -87,37 +160,6 @@ export function isOverdue(request: StoredRequest, now: Date = new Date()) {
   const { dateKey, minutes } = getMuscatParts(now)
   const pickup = request.schedule.pickupDate
   return pickup < dateKey || (pickup === dateKey && minutes >= RECEPTION_CLOSE_MIN)
-}
-
-export function markOverdueAsNoShow(now: Date = new Date()) {
-  if (!loadRequests().some((r) => isOverdue(r, now))) return
-  requestsStore.set((prev) => prev.map((r) => (isOverdue(r, now) ? { ...r, status: 'no_show' } : r)))
-}
-
-export const requestsStore = createLocalStore<StoredRequest[]>('ghrsa:requests:v1', () => [])
-
-export function loadRequests(): StoredRequest[] {
-  const all = requestsStore.get()
-  return Array.isArray(all) ? all : []
-}
-
-export function saveRequest(request: StoredRequest) {
-  requestsStore.set((prev) => [...(Array.isArray(prev) ? prev : []), request])
-}
-
-export function markDelivered(requestId: string, dispensed: Record<number, number>, staff: StaffRef) {
-  requestsStore.set((prev) =>
-    prev.map((r) =>
-      r.id === requestId && r.status !== 'delivered'
-        ? {
-            ...r,
-            status: 'delivered',
-            items: r.items.map((item, i) => ({ ...item, dispensedQuantity: dispensed[i] ?? item.quantity })),
-            delivery: { ...staff, deliveredAt: new Date().toISOString() },
-          }
-        : r,
-    ),
-  )
 }
 
 export function dispensedTotal(request: StoredRequest) {
@@ -156,3 +198,6 @@ export function categoryLabel(value: PlantCategory) {
 export function beneficiaryLabel(value: BeneficiaryType) {
   return BENEFICIARY_TYPES.find((b) => b.value === value)?.label ?? value
 }
+
+const DB_ERROR_TEXT = 'تعذّر تحميل الطلبات من قاعدة البيانات.'
+export { SAVE_ERROR_MESSAGE }

@@ -1,16 +1,17 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { staffStore } from '@/lib/auth'
-import { dispensedTotal, requestedTotal, requestsStore } from '@/lib/requests'
+import { useCurrentStaff } from '@/lib/auth'
+import { dispensedTotal, requestedTotal } from '@/lib/requests'
+import { useRequests } from '@/lib/use-requests'
 import { formatMuscatDateTime } from '@/lib/scheduling'
 import { inputClass } from '@/components/form-field'
 import { cn } from '@/lib/utils'
 import { PageTitle } from './admin-only'
 
 export function StaffPerformance() {
-  const requests = requestsStore.useValue()
-  const accounts = staffStore.useValue()
+  const { requests } = useRequests()
+  const { accounts } = useCurrentStaff()
   const [employeeFilter, setEmployeeFilter] = useState('all')
 
   const operations = useMemo(

@@ -12,9 +12,9 @@ import {
   beneficiaryLabel,
   normalizeDigits,
   requestedTotal,
-  requestsStore,
   type StoredRequest,
 } from '@/lib/requests'
+import { useRequests } from '@/lib/use-requests'
 import { formatArabicDate, getMuscatParts } from '@/lib/scheduling'
 import { cn } from '@/lib/utils'
 import { PageTitle } from './admin-only'
@@ -25,7 +25,7 @@ type Filter = 'all' | 'today' | 'pending' | 'delivered' | 'no_show'
 
 export function RequestsManager() {
   const { staff } = useCurrentStaff()
-  const requests = requestsStore.useValue()
+  const { requests, loading, error: dbError, reload } = useRequests()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>('pending')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -50,7 +50,7 @@ export function RequestsManager() {
   const visible = sorted.filter((r) => {
     if (!matchesFilter(r, filter)) return false
     if (!q) return true
-    return [r.id, r.phone, r.letterNumber].some((v) => v && v.toLowerCase().replace(/\s+/g, '').includes(q))
+    return [r.id, r.phone, r.name].some((v) => v && v.toLowerCase().replace(/\s+/g, '').includes(q))
   })
 
   const filters: { value: Filter; label: string }[] = [
@@ -137,7 +137,13 @@ export function RequestsManager() {
             {visible.length === 0 && (
               <tr>
                 <td colSpan={7} className="px-3 py-10 text-center text-muted-foreground">
-                  {requests.length === 0 ? 'لا توجد طلبات بعد.' : 'لا توجد نتائج مطابقة.'}
+                  {dbError
+                    ? dbError
+                    : loading
+                      ? 'جارٍ تحميل الطلبات…'
+                      : requests.length === 0
+                        ? 'لا توجد طلبات بعد.'
+                        : 'لا توجد نتائج مطابقة.'}
                 </td>
               </tr>
             )}
@@ -197,7 +203,13 @@ export function RequestsManager() {
       </div>
 
       {selected && staff && (
-        <DispenseDialog key={selected.id} request={selected} staff={staff} onClose={() => setSelectedId(null)} />
+        <DispenseDialog
+          key={selected.id}
+          request={selected}
+          staff={staff}
+          onClose={() => setSelectedId(null)}
+          onSaved={reload}
+        />
       )}
 
       <Dialog open={manualOpen} onOpenChange={setManualOpen}>

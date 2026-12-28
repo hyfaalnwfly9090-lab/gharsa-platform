@@ -7,10 +7,10 @@ import {
   BENEFICIARY_TYPES,
   WILAYAT,
   countsByPickupDate,
+  fetchRequests,
   generateRequestId,
-  loadRequests,
+  insertRequest,
   normalizeDigits,
-  saveRequest,
   type BeneficiaryType,
   type PlantCategory,
   type SeedlingItem,
@@ -57,6 +57,7 @@ export function RequestForm({ createdBy, onDone }: RequestFormProps = {}) {
   ])
   const [errors, setErrors] = useState<Errors>({ items: {} })
   const [submitting, setSubmitting] = useState(false)
+  const [saveError, setSaveError] = useState('')
   const [result, setResult] = useState<StoredRequest | null>(null)
 
   const typeConfig = BENEFICIARY_TYPES.find((b) => b.value === beneficiaryType)
@@ -84,8 +85,9 @@ export function RequestForm({ createdBy, onDone }: RequestFormProps = {}) {
     return hasErrors ? next : null
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     const found = validate()
     if (found) {
       setErrors(found)
@@ -95,37 +97,38 @@ export function RequestForm({ createdBy, onDone }: RequestFormProps = {}) {
       return
     }
     setErrors({ items: {} })
+    setSaveError('')
     setSubmitting(true)
 
-    const existing = loadRequests()
-    const now = new Date()
-    const schedule = computePickup(now, countsByPickupDate(existing))
-    const record: StoredRequest = {
-      id: generateRequestId(schedule.submittedDateKey, existing),
-      createdAt: now.toISOString(),
-      beneficiaryType: beneficiaryType as BeneficiaryType,
-      name: name.trim(),
-      phone: normalizeDigits(phone).replace(/[\s-]/g, ''),
-      wilayat: wilayat.trim(),
-      items: items.map((i) => ({
-        category: i.category as PlantCategory,
-        plantName: i.plantName.trim(),
-        quantity: Number(normalizeDigits(i.quantity).trim()),
-      })),
-      schedule,
-      source: createdBy ? 'manual' : 'online',
-      status: 'pending',
-      ...(createdBy ? { createdBy } : {}),
-    }
-
     try {
-      saveRequest(record)
+      const existing = await fetchRequests()
+      const now = new Date()
+      const schedule = computePickup(now, countsByPickupDate(existing))
+      const record: StoredRequest = {
+        id: generateRequestId(schedule.submittedDateKey, existing),
+        createdAt: now.toISOString(),
+        beneficiaryType: beneficiaryType as BeneficiaryType,
+        name: name.trim(),
+        phone: normalizeDigits(phone).replace(/[\s-]/g, ''),
+        wilayat: wilayat.trim(),
+        items: items.map((i) => ({
+          category: i.category as PlantCategory,
+          plantName: i.plantName.trim(),
+          quantity: Number(normalizeDigits(i.quantity).trim()),
+        })),
+        schedule,
+        source: createdBy ? 'manual' : 'online',
+        status: 'pending',
+        ...(createdBy ? { createdBy } : {}),
+      }
+
+      await insertRequest(record)
       setResult(record)
       if (!createdBy) {
         requestAnimationFrame(() => document.getElementById('request')?.scrollIntoView({ behavior: 'smooth' }))
       }
-    } catch {
-      setErrors({ items: {}, name: 'تعذّر حفظ الطلب على هذا الجهاز. تأكد من تفعيل التخزين في المتصفح.' })
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'تعذّر حفظ الطلب. تحقق من الاتصال وحاول مجدداً.')
     } finally {
       setSubmitting(false)
     }
@@ -252,6 +255,12 @@ export function RequestForm({ createdBy, onDone }: RequestFormProps = {}) {
           onRemove={(id) => setItems((prev) => prev.filter((i) => i.id !== id))}
         />
       </fieldset>
+
+      {saveError && (
+        <p role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          {saveError}
+        </p>
+      )}
 
       <div className="flex flex-col gap-3 rounded-xl bg-secondary p-4 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm leading-relaxed text-muted-foreground text-pretty">

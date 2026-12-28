@@ -6,8 +6,7 @@ import { usePathname, useRouter } from 'next/navigation'
 import { BarChart3, CalendarDays, ClipboardList, Leaf, Loader2, LogOut, Sprout, TrendingUp, Users, ExternalLink } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyrightLine } from '@/components/copyright-line'
-import { ROLE_LABELS, signOut, useCurrentStaff } from '@/lib/auth'
-import { markOverdueAsNoShow } from '@/lib/requests'
+import { ROLE_LABELS, seedAdmin, signOut, useCurrentStaff } from '@/lib/auth'
 import { cn } from '@/lib/utils'
 
 const NAV = [
@@ -32,12 +31,10 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   }, [hydrated, staff, isLogin, router])
 
   const signedIn = Boolean(staff)
+
   useEffect(() => {
-    if (!signedIn) return
-    markOverdueAsNoShow()
-    const timer = window.setInterval(() => markOverdueAsNoShow(), 60_000)
-    return () => window.clearInterval(timer)
-  }, [signedIn])
+    seedAdmin().catch(() => {})
+  }, [])
 
   if (isLogin && !staff) return <>{children}</>
 
@@ -120,9 +117,6 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </ul>
         </nav>
       </header>
-      <p className="bg-secondary px-4 py-2 text-center text-xs text-muted-foreground print:hidden">
-        نسخة تجريبية: الحسابات والطلبات محفوظة في هذا المتصفح فقط.
-      </p>
       <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6">{children}</main>
       <footer className="border-t px-4 py-5 print:hidden">
         <CopyrightLine className="font-medium text-muted-foreground" />

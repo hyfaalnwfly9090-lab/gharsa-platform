@@ -139,7 +139,6 @@ export function ConfirmationCard({
             <Detail label={request.beneficiaryType === 'individual' ? 'الاسم' : 'اسم الجهة'} value={request.name} />
             <Detail label="رقم الهاتف" value={<span dir="ltr">{request.phone}</span>} />
             <Detail label="الولاية / المنطقة" value={request.wilayat} />
-            {request.letterNumber && <Detail label="رقم الرسالة الرسمية" value={<bdi dir="auto">{request.letterNumber}</bdi>} />}
           </dl>
 
           <div className="overflow-x-auto rounded-xl border">
@@ -175,7 +174,7 @@ export function ConfirmationCard({
           </div>
 
           <p className="text-xs leading-relaxed text-muted-foreground">
-            يرجى إحضار هذه البطاقة (مطبوعة أو على الجوال) مع رقم الطلب عند الاستلام. تم حفظ نسخة من الطلب على هذا الجهاز.
+            يرجى إحضار هذه البطاقة (مطبوعة أو على الجوال) مع رقم الطلب عند الاستلام.
           </p>
         </div>
         <footer className="border-t bg-secondary px-5 py-3 print:[-webkit-print-color-adjust:exact] print:[print-color-adjust:exact]">

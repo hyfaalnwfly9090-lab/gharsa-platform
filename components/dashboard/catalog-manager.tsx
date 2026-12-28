@@ -1,16 +1,30 @@
 'use client'
 
 import { useState, type FormEvent } from 'react'
-import { Plus, RotateCcw, X } from 'lucide-react'
+import { Loader2, Plus, RotateCcw, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { inputClass } from '@/components/form-field'
-import { catalogStore, defaultCatalog } from '@/lib/catalog'
+import { useCatalog } from '@/lib/catalog'
 import { PLANT_CATEGORIES, type PlantCategory } from '@/lib/requests'
 import { cn } from '@/lib/utils'
 import { PageTitle } from './admin-only'
 
 export function CatalogManager() {
-  const catalog = catalogStore.useValue()
+  const { catalog, add, remove, resetDefaults } = useCatalog()
+  const [busy, setBusy] = useState(false)
+  const [actionError, setActionError] = useState('')
+
+  async function run(action: () => Promise<void>) {
+    setBusy(true)
+    setActionError('')
+    try {
+      await action()
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'تعذّر تنفيذ العملية على قاعدة البيانات.')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <>
@@ -20,41 +34,70 @@ export function CatalogManager() {
         action={
           <Button
             variant="outline"
+            disabled={busy}
             onClick={() => {
-              if (window.confirm('استعادة قائمة الأصناف الافتراضية؟ ستُحذف التعديلات الحالية.')) catalogStore.set(defaultCatalog())
+              if (window.confirm('استعادة قائمة الأصناف الافتراضية؟ ستُحذف التعديلات الحالية.')) {
+                setBusy(true)
+                resetDefaults()
+                  .catch(() => setActionError('تعذّر استعادة القائمة الافتراضية.'))
+                  .finally(() => setBusy(false))
+              }
             }}
           >
-            <RotateCcw className="size-4" aria-hidden="true" />
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <RotateCcw className="size-4" aria-hidden="true" />}
             استعادة الافتراضي
           </Button>
         }
       />
+      {actionError && (
+        <p role="alert" className="mb-4 rounded-lg bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+          {actionError}
+        </p>
+      )}
       <div className="grid gap-4 lg:grid-cols-3">
         {PLANT_CATEGORIES.map((c) => (
-          <CategoryCard key={c.value} category={c.value} label={c.label} plants={catalog[c.value] ?? []} />
+          <CategoryCard
+            key={c.value}
+            category={c.value}
+            label={c.label}
+            plants={catalog[c.value] ?? []}
+            busy={busy}
+            onAdd={(name) => run(() => add(c.value, name))}
+            onRemove={(name) => run(() => remove(c.value, name))}
+          />
         ))}
       </div>
     </>
   )
 }
 
-function CategoryCard({ category, label, plants }: { category: PlantCategory; label: string; plants: string[] }) {
+function CategoryCard({
+  category,
+  label,
+  plants,
+  busy,
+  onAdd,
+  onRemove,
+}: {
+  category: PlantCategory
+  label: string
+  plants: string[]
+  busy: boolean
+  onAdd: (name: string) => Promise<void>
+  onRemove: (name: string) => Promise<void>
+}) {
   const [value, setValue] = useState('')
   const [error, setError] = useState('')
   const inputId = `add-${category}`
 
-  function add(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = value.trim().replace(/\s+/g, ' ')
     if (name.length < 2 || name.length > 60) return setError('أدخل اسماً بين 2 و60 حرفاً')
     if (plants.some((p) => p === name)) return setError('هذا الصنف موجود مسبقاً')
-    catalogStore.set((prev) => ({ ...prev, [category]: [...(prev[category] ?? []), name] }))
-    setValue('')
     setError('')
-  }
-
-  function remove(name: string) {
-    catalogStore.set((prev) => ({ ...prev, [category]: (prev[category] ?? []).filter((p) => p !== name) }))
+    await onAdd(name)
+    setValue('')
   }
 
   return (
@@ -72,7 +115,8 @@ function CategoryCard({ category, label, plants }: { category: PlantCategory; la
             {p}
             <button
               type="button"
-              onClick={() => remove(p)}
+              disabled={busy}
+              onClick={() => onRemove(p)}
               className="flex size-6 items-center justify-center rounded-full text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
               aria-label={`حذف ${p}`}
             >
@@ -81,7 +125,7 @@ function CategoryCard({ category, label, plants }: { category: PlantCategory; la
           </li>
         ))}
       </ul>
-      <form onSubmit={add} className="mt-auto flex flex-col gap-1.5">
+      <form onSubmit={submit} className="mt-auto flex flex-col gap-1.5">
         <label htmlFor={inputId} className="text-sm font-semibold">
           إضافة صنف إلى {label}
         </label>
@@ -97,7 +141,7 @@ function CategoryCard({ category, label, plants }: { category: PlantCategory; la
               setError('')
             }}
           />
-          <Button type="submit" className="h-10 shrink-0">
+          <Button type="submit" className="h-10 shrink-0" disabled={busy}>
             <Plus className="size-4" aria-hidden="true" />
             إضافة
           </Button>

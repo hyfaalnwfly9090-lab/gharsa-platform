@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { CheckCircle2, UserCheck } from 'lucide-react'
+import { CheckCircle2, Loader2, UserCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { inputClass } from '@/components/form-field'
@@ -19,18 +19,19 @@ import { formatArabicDate, formatMuscatDateTime } from '@/lib/scheduling'
 import { cn } from '@/lib/utils'
 import { StatusBadge } from './status-badge'
 
-type Props = { request: StoredRequest; staff: StaffAccount; onClose: () => void }
+type Props = { request: StoredRequest; staff: StaffAccount; onClose: () => void; onSaved?: () => void }
 
-export function DispenseDialog({ request, staff, onClose }: Props) {
+export function DispenseDialog({ request, staff, onClose, onSaved }: Props) {
   const delivered = request.status === 'delivered'
   const [quantities, setQuantities] = useState<string[]>(() => request.items.map((i) => String(i.quantity)))
   const [error, setError] = useState('')
+  const [pending, setPending] = useState(false)
 
   const parsed = quantities.map((q) => Number(normalizeDigits(q).trim()))
   const invalidIndex = parsed.findIndex((n, i) => !Number.isInteger(n) || n < 0 || n > request.items[i].quantity)
   const total = parsed.reduce((s, n) => s + (Number.isFinite(n) ? n : 0), 0)
 
-  function confirm() {
+  async function confirm() {
     if (invalidIndex !== -1) {
       setError(`الكمية المصروفة للصنف ${invalidIndex + 1} يجب أن تكون بين 0 و${request.items[invalidIndex].quantity}`)
       return
@@ -39,12 +40,21 @@ export function DispenseDialog({ request, staff, onClose }: Props) {
       setError('لا يمكن تأكيد الصرف بكمية إجمالية صفر')
       return
     }
-    markDelivered(
-      request.id,
-      Object.fromEntries(parsed.map((n, i) => [i, n])),
-      { staffId: staff.id, staffName: staff.fullName, employeeId: staff.employeeId },
-    )
-    setError('')
+    setPending(true)
+    try {
+      await markDelivered(
+        request,
+        Object.fromEntries(parsed.map((n, i) => [i, n])),
+        { staffId: staff.id, staffName: staff.fullName, employeeId: staff.employeeId },
+      )
+      setError('')
+      onSaved?.()
+      onClose()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذّر حفظ عملية الصرف.')
+    } finally {
+      setPending(false)
+    }
   }
 
   return (
@@ -65,7 +75,6 @@ export function DispenseDialog({ request, staff, onClose }: Props) {
         <dl className="grid grid-cols-2 gap-3 rounded-xl bg-secondary p-3 sm:grid-cols-4">
           <Info label="الهاتف" value={<span dir="ltr">{request.phone}</span>} />
           <Info label="الولاية" value={request.wilayat} />
-          {request.letterNumber && <Info label="رقم الرسالة" value={<bdi dir="auto">{request.letterNumber}</bdi>} />}
           <Info label="موعد الاستلام" value={formatArabicDate(request.schedule.pickupDate, false)} />
         </dl>
 
@@ -151,7 +160,8 @@ export function DispenseDialog({ request, staff, onClose }: Props) {
             إغلاق
           </Button>
           {!delivered && (
-            <Button onClick={confirm}>
+            <Button onClick={confirm} disabled={pending}>
+              {pending && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
               <CheckCircle2 className="size-4" aria-hidden="true" />
               تم الصرف والاستلام
             </Button>

@@ -8,7 +8,8 @@ import { Button } from '@/components/ui/button'
 import { CopyrightLine } from '@/components/copyright-line'
 import { inputClass } from '@/components/form-field'
 import { useCurrentStaff } from '@/lib/auth'
-import { PLANT_CATEGORIES, WILAYAT, beneficiaryLabel, categoryLabel, requestsStore, type PlantCategory } from '@/lib/requests'
+import { PLANT_CATEGORIES, WILAYAT, beneficiaryLabel, categoryLabel, type PlantCategory } from '@/lib/requests'
+import { useRequests } from '@/lib/use-requests'
 import {
   EMPTY_FILTERS,
   buildReportRows,
@@ -31,7 +32,7 @@ type ChartMode = 'week' | 'month'
 const LETTERHEAD = 'منصة غرسة لقسم التشجير والحدائق لدائرة الشؤون الفنية'
 
 export function DispenseReports() {
-  const requests = requestsStore.useValue()
+  const { requests, loading, error: dbError } = useRequests()
   const { staff } = useCurrentStaff()
   const [filters, setFilters] = useState<ReportFilters>(EMPTY_FILTERS)
   const [mode, setMode] = useState<ChartMode>('week')
