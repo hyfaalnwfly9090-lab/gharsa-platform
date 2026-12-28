@@ -1,12 +1,12 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
-import { IBM_Plex_Sans_Arabic, Noto_Kufi_Arabic } from 'next/font/google'
+import { Tajawal, Noto_Kufi_Arabic } from 'next/font/google'
 import './globals.css'
 
-const plexArabic = IBM_Plex_Sans_Arabic({
+const tajawal = Tajawal({
   subsets: ['arabic'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-plex-arabic',
+  weight: ['400', '500', '700', '800'],
+  variable: '--font-tajawal',
   display: 'swap',
 })
 
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   colorScheme: 'light',
-  themeColor: '#1f4a32',
+  themeColor: '#14452F',
 }
 
 export default function RootLayout({
@@ -35,7 +35,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" className={`bg-background ${plexArabic.variable} ${kufi.variable}`}>
+    <html lang="ar" dir="rtl" className={`bg-background ${tajawal.variable} ${kufi.variable}`}>
       <body className="antialiased">
         {children}
         {process.env.NODE_ENV === 'production' && <Analytics />}

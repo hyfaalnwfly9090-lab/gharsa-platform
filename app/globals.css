@@ -4,7 +4,7 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-plex-arabic), 'IBM Plex Sans Arabic', system-ui, sans-serif;
+  --font-sans: var(--font-tajawal), 'Tajawal', system-ui, sans-serif;
   --font-heading: var(--font-kufi), 'Noto Kufi Arabic', system-ui, sans-serif;
   --color-available: var(--available);
   --color-available-soft: var(--available-soft);
@@ -40,13 +40,13 @@
 /* Palette: deep forest green, olive, white, sage-tinted neutral, ink */
 :root {
   color-scheme: light;
-  --background: #f3f5ef;
+  --background: #f8faf8;
   --foreground: #17251c;
   --card: #ffffff;
   --card-foreground: #17251c;
   --popover: #ffffff;
   --popover-foreground: #17251c;
-  --primary: #1f4a32;
+  --primary: #14452f;
   --primary-foreground: #ffffff;
   --secondary: #e6eadc;
   --secondary-foreground: #17251c;

@@ -14,7 +14,7 @@ export default function Page() {
         </div>
       </main>
       <footer className="flex flex-col items-center gap-1.5 border-t px-4 py-6 text-center text-sm text-muted-foreground print:hidden">
-        <p>قسم التشجير والحدائق · دائرة الشؤون الفنية</p>
+        <p>منصة غرسة لقسم التشجير والحدائق لدائرة الشؤون الفنية</p>
         <CopyrightLine className="font-medium text-foreground/80" />
       </footer>
     </>
