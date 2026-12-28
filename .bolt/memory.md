@@ -2,28 +2,33 @@
 
 ## Product intent & audience
 
-- Next.js app deployed to Netlify; integrates Supabase (backend/DB via Bolt Cloud) and ExcelJS (spreadsheet handling).
-- Arabic-language user; UI likely targets Arabic-speaking users. User treats design/UI/DB/features as locked scope.
+- Next.js app (Tailwind v4) deployed to Netlify; integrates Supabase (backend/DB via Bolt Cloud) and ExcelJS.
+- Arabic RTL platform: "منصة غرسة لقسم التشجير والحدائق لدائرة الشؤون الفنية" — a request submission form for a landscaping/tree department (Oman; Asia/Muscat timezone).
+- Scope is locked: scheduling, disbursement, calendar, reports logic, Excel export, DB, and copyright line ("م. هيفاء النوفلي | رئيسة قسم التشجير والحدائق") must not be changed; only UI polish on the homepage is permitted.
+- Admin side exists at /dashboard/login ("لوحة التحكم").
 
 ## Brand personality & voice
 
-- Not yet inferred beyond: user is protective of existing design, UI, copyright line, and features — changes should be strictly scoped to requested fixes.
+- Official municipal/government tone: orderly, elegant, professional Arabic (فصحى).
+- Green identity (#14452F dark green) with calm, clean presentation.
 
 ## Visual design & UX direction
 
-- Existing design is final; do not alter UI, layout, or features without explicit request.
+- Font: Tajawal (Google Fonts) as base; a Kufi heading font retained for titles.
+- Header: dark green #14452F, plant logo, full platform title, "لوحة التحكم" button linking to /dashboard/login; must work on desktop and mobile (wraps on small screens).
+- Homepage form: white wide card, soft borders, calm page background #F8FAF8.
+- PostCSS config matches installed Tailwind v4; verify built CSS contains colors/fonts after changes.
+- Form: 5 categories, no message-number field, 50 requests/day cap (Asia/Muscat) — do not alter.
+- Do not alter UI, layout, or features without explicit request.
 
 ## Decisions, constraints & rationale
 
-- Deployment env is Netlify; local sandbox npm installs fail on memory limits (dev-env only, not a project bug).
-- Package manager ambiguity existed (pnpm lockfile vs npm install in deploy env).
-- Resolution: `.npmrc` set to `legacy-peer-deps=true` to avoid peer-dep conflicts during install.
-- Old imported `pnpm-lock.yaml` deleted and regenerated from current `package.json` so lockfile matches declared versions (Next.js, React, Supabase, ExcelJS); version compatibility verified, no conflicts.
-- Install + build both pass (build exit 0, all pages built).
-- Fallback if Netlify install fails again: set Netlify install command to `pnpm install --frozen-lockfile`.
-- Hard constraint: no modifications to design, UI, database (Bolt Cloud), features, or copyright line.
+- Hard constraints: no changes to design beyond requested, DB (Bolt Cloud), logic (scheduling/disbursement/calendar/reports), Excel file, or copyright line.
+- `.npmrc` has `legacy-peer-deps=true`; old `pnpm-lock.yaml` deleted and regenerated from `package.json` (Next.js, React, Supabase, ExcelJS) — install + build pass.
+- Local sandbox npm installs fail on memory limits (dev-env only, not a project bug).
+- Fallback if Netlify install fails: set install command to `pnpm install --frozen-lockfile`.
 
 ## Open questions & assumptions
 
-- Assumption: Netlify will use the regenerated pnpm lockfile; actual deploy success not yet confirmed by user.
-- Preferred package manager (pnpm vs npm) in production is still ambiguous.
+- Netlify deploy success with regenerated pnpm lockfile not yet confirmed.
+- Preferred package manager (pnpm vs npm) in production still ambiguous.
