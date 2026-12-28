@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCurrentStaff } from '@/lib/auth'
-import { beneficiaryLabel, requestedTotal } from '@/lib/requests'
+import { beneficiaryLabel, categoryLabel } from '@/lib/requests'
 import { useRequests } from '@/lib/use-requests'
 import { DAILY_CAPACITY, formatArabicDate, getMuscatParts, isWorkday } from '@/lib/scheduling'
 import { cn } from '@/lib/utils'
@@ -179,8 +179,15 @@ export function DeliveryCalendar() {
                     <span className="flex min-w-0 flex-col gap-0.5">
                       <span className="truncate font-medium">{r.name}</span>
                       <span className="text-xs text-muted-foreground">
-                        {beneficiaryLabel(r.beneficiaryType)} · {requestedTotal(r)} شتلة
+                        {beneficiaryLabel(r.beneficiaryType)}
                       </span>
+                      <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                        {r.items.map((item, i) => (
+                          <li key={`${item.plantName}-${i}`}>
+                            {item.plantName} ({categoryLabel(item.category)}) · {item.quantity}
+                          </li>
+                        ))}
+                      </ul>
                       <span dir="ltr" className="text-end font-mono text-xs text-primary">
                         {r.id}
                       </span>

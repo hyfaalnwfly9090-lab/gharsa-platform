@@ -10,6 +10,7 @@ import { inputClass } from '@/components/form-field'
 import { useCurrentStaff } from '@/lib/auth'
 import {
   beneficiaryLabel,
+  categoryLabel,
   normalizeDigits,
   requestedTotal,
   type StoredRequest,
@@ -175,7 +176,21 @@ export function RequestsManager() {
                   </span>
                 </td>
                 <td className="px-3 py-3">
-                  {r.items.length} {r.items.length === 1 ? 'صنف' : 'أصناف'} · {requestedTotal(r)}
+                  <ul className="flex flex-col gap-1">
+                    {r.items.map((item, i) => (
+                      <li key={`${item.plantName}-${i}`} className="flex items-baseline gap-1.5 text-sm">
+                        <span className="font-medium">{item.plantName}</span>
+                        <span className="text-xs text-muted-foreground">({categoryLabel(item.category)})</span>
+                        <span className="ms-auto font-semibold tabular-nums">{item.quantity}</span>
+                      </li>
+                    ))}
+                    {r.items.length > 1 && (
+                      <li className="flex items-baseline gap-1.5 border-t pt-1 text-xs font-semibold">
+                        <span>الإجمالي</span>
+                        <span className="ms-auto tabular-nums">{requestedTotal(r)}</span>
+                      </li>
+                    )}
+                  </ul>
                 </td>
                 <td className="px-3 py-3">
                   <StatusBadge request={r} />
