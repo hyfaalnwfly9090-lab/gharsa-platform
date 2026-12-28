@@ -11,6 +11,9 @@ importers:
       '@base-ui/react':
         specifier: ^1.5.0
         version: 1.5.0(@date-fns/tz@1.4.1)(@types/react@19.2.14)(date-fns@4.1.0)(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
+      '@netlify/plugin-nextjs':
+        specifier: ^5.16.14
+        version: 5.16.14
       '@supabase/supabase-js':
         specifier: ^2.121.0
         version: 2.121.0
@@ -469,6 +472,10 @@ packages:
     peerDependenciesMeta:
       '@cfworker/json-schema':
         optional: true
+
+  '@netlify/plugin-nextjs@5.16.14':
+    resolution: {integrity: sha512-3qyda17OrZWr3txeKw4cS8Ph9CAoW02bjqfgXiTMW/oL8hWwdYIu7zhL3Dj/tpd68HO61R1iR2qDTu97cAbCeA==}
+    engines: {node: '>=18.0.0'}
 
   '@next/env@16.4.6':
     resolution: {integrity: sha512-SunBjJ6t+oBtecS3dTjdVuMhUogP5wD/vrGL5EVuQYM1iS4O5ilL51HkiJ3sPjMzRHiCChvr4dbaSJbR7F3lxA==}
@@ -2887,6 +2894,8 @@ snapshots:
       zod-to-json-schema: 3.25.2(zod@3.25.76)
     transitivePeerDependencies:
       - supports-color
+
+  '@netlify/plugin-nextjs@5.16.14': {}
 
   '@next/env@16.4.6': {}
 
